@@ -1,12 +1,14 @@
 import { services, moods, destinations } from './services.mjs';
-import { demoProvider } from './provider.mjs';
+import { createGatewayProvider, demoProvider } from './provider.mjs';
 
 const $ = id => document.getElementById(id);
 const money = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
+const flightProvider = createGatewayProvider();
 const state = {};
 let active = 'flights';
 let mood = moods[0];
 let searchVersion = 0;
+let searchController;
 const tripKey = 'roamline.saved.v1';
 
 function element(tag, text, className) {
@@ -32,6 +34,7 @@ function day(offset = 0) {
 
 function clearResults() {
   searchVersion++;
+  searchController?.abort();
   $('results').hidden = true;
   $('results').replaceChildren();
 }
@@ -117,7 +120,7 @@ function routeLabel(query) {
   return [query.from,query.to].filter(Boolean).join(' to ');
 }
 
-function showOffer(offer, query) {
+function showOffer(offer, query, amountLabel) {
   const detail = element('p',routeLabel(query) + ' · ' + query.start +
     (query.end ? ' to ' + query.end : '') + ' · ' + offer.summary);
   const price = element('p',money.format(offer.amount) + ' ' + offer.unit + ' · Sample estimate');
@@ -137,7 +140,32 @@ function showOffer(offer, query) {
       status.textContent = 'Trip storage is unavailable on this device.';
     }
   });
-  showDialog(offer.title,detail,price,save,status);
+  if (!offer.quote) {
+    showDialog(offer.title,detail,price,save,status);
+    return;
+  }
+  const expiry = element('p');
+  const updateExpiry = () => {
+    expiry.textContent = 'Sample quote expires at ' + new Date(offer.expiresAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + '.';
+  };
+  const recheck = button('Recheck sample quote','outline',async () => {
+    recheck.disabled = true;
+    status.textContent = 'Checking the sample quote…';
+    try {
+      const result = await flightProvider.revalidate(offer.quote);
+      Object.assign(offer,result.offer);
+      amountLabel.textContent = money.format(offer.amount);
+      price.textContent = money.format(offer.amount) + ' ' + offer.unit + ' · Sample estimate';
+      updateExpiry();
+      status.textContent = result.priceChanged ? 'Sample price updated.' : 'Sample quote refreshed.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      recheck.disabled = false;
+    }
+  });
+  updateExpiry();
+  showDialog(offer.title,detail,price,expiry,recheck,save,status);
 }
 
 $('trips').addEventListener('click',() => {
@@ -162,12 +190,15 @@ $('search').addEventListener('submit',async event => {
     control.setCustomValidity('');
     return;
   }
+  searchController?.abort();
+  searchController = new AbortController();
   const version = ++searchVersion;
   const results = $('results');
   results.hidden = false;
   results.replaceChildren(element('p','Searching sample offers…'));
   try {
-    const offers = await demoProvider.search(query);
+    const provider = query.service === 'flights' ? flightProvider : demoProvider;
+    const offers = await provider.search(query,{signal:searchController.signal});
     if (version !== searchVersion) return;
     const heading = element('h2',routeLabel(query));
     const note = element('p',offers.length ? services[query.service].label + ' · Sample availability and prices' : 'No sample offers match this search.');
@@ -177,7 +208,8 @@ $('search').addEventListener('submit',async event => {
       const copy = element('div');
       copy.append(element('h3',offer.title),element('p',offer.summary));
       const side = element('div',null,'offer-side');
-      side.append(element('strong',money.format(offer.amount)),element('small',offer.unit),button('View details','outline',() => showOffer(offer,query)));
+      const amountLabel = element('strong',money.format(offer.amount));
+      side.append(amountLabel,element('small',offer.unit),button('View details','outline',() => showOffer(offer,query,amountLabel)));
       row.append(copy,side);
       results.append(row);
     }

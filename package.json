@@ -1,0 +1,11 @@
+{
+  "name": "traventix",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "preview": "node preview.mjs"
+  }
+}
