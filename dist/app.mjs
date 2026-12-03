@@ -1,5 +1,6 @@
 import { services, moods, destinations } from './services.mjs';
 import { createGatewayProvider, demoProvider } from './provider.mjs';
+import { buildTripPlan } from './planner.mjs';
 
 const $ = id => document.getElementById(id);
 const money = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
@@ -127,7 +128,9 @@ function readTrips() {
 }
 
 function showDialog(title, ...content) {
-  $('dialogContent').replaceChildren(element('h2',title),...content);
+  const heading = element('h2',title);
+  heading.id = 'dialogHeading';
+  $('dialogContent').replaceChildren(heading,...content);
   if (!$('dialog').open) $('dialog').showModal();
 }
 
@@ -290,6 +293,92 @@ $('search').addEventListener('submit',async event => {
   results.scrollIntoView({block:'start'});
 });
 
+function setPlannerPrompt(value) {
+  const prompt = $('plannerPrompt');
+  prompt.value = value;
+  prompt.removeAttribute('aria-invalid');
+  $('plannerError').hidden = true;
+  prompt.focus({preventScroll:true});
+}
+
+function openBooking(key, destination, travellers) {
+  const values = state[key] ??= {};
+  if (destination) values.to = destination;
+  if (travellers >= 1 && travellers <= 6) values.people = String(travellers);
+  selectService(key);
+  $('booking').scrollIntoView({block:'start'});
+  const fields = $('search').elements;
+  const target = key === 'flights' ? fields.namedItem('from') : fields.namedItem('to');
+  target.focus({preventScroll:true});
+}
+
+function renderPlan(plan) {
+  const results = $('planResults');
+  const title = element('h2',plan.destination);
+  title.id = 'planHeading';
+  title.tabIndex = -1;
+  const overview = element('div');
+  const facts = element('ul',null,'plan-facts');
+  facts.append(element('li',plan.days + (plan.days === 1 ? ' day' : ' days')));
+  if (plan.travellers) facts.append(element('li',plan.travellers + (plan.travellers === 1 ? ' traveller' : ' travellers')));
+  if (plan.budget) facts.append(element('li',money.format(plan.budget) + ' budget'));
+  overview.append(element('p','Your sample itinerary','plan-label'),title,facts,element('p',plan.summary,'plan-summary'));
+
+  const toolbar = element('div',null,'plan-toolbar');
+  const controls = element('div',null,'plan-controls');
+  controls.append(
+    button('Explore flights','primary',() => openBooking('flights',plan.bookingDestination,plan.travellers)),
+    button('Explore stays','outline',() => openBooking('hotels',plan.bookingDestination,plan.travellers))
+  );
+  toolbar.append(overview,controls);
+
+  const days = element('ol',null,'plan-days');
+  plan.itinerary.forEach((day,index) => {
+    const item = element('li',null,'plan-day');
+    const description = element('div');
+    description.append(element('h3',day.title),element('p',day.description));
+    item.append(element('span','Day ' + (index + 1),'day-label'),description);
+    days.append(item);
+  });
+  results.replaceChildren(toolbar,days);
+  if (plan.suggestions.length) {
+    const suggestions = element('ul',null,'plan-tips');
+    for (const suggestion of plan.suggestions) suggestions.append(element('li',suggestion));
+    results.append(suggestions);
+  }
+  results.hidden = false;
+  title.focus({preventScroll:true});
+  results.scrollIntoView({block:'start'});
+}
+
+$('plannerForm').addEventListener('submit',event => {
+  event.preventDefault();
+  const prompt = $('plannerPrompt');
+  const error = $('plannerError');
+  try {
+    renderPlan(buildTripPlan(prompt.value));
+    error.hidden = true;
+    prompt.removeAttribute('aria-invalid');
+  } catch (problem) {
+    prompt.setAttribute('aria-invalid','true');
+    error.hidden = false;
+    error.textContent = problem.message;
+    $('planResults').hidden = true;
+    prompt.focus({preventScroll:true});
+  }
+});
+
+$('plannerPrompt').addEventListener('input',event => {
+  event.currentTarget.removeAttribute('aria-invalid');
+  $('plannerError').hidden = true;
+});
+
+for (const example of document.querySelectorAll('button[data-prompt]')) {
+  example.addEventListener('click',() => setPlannerPrompt(example.dataset.prompt));
+}
+
+$('mobileTrips').addEventListener('click',() => $('trips').click());
+
 function renderDestinations() {
   for (const chip of $('moods').children) chip.setAttribute('aria-pressed',String(chip.textContent === mood));
   $('destinations').replaceChildren();
@@ -299,14 +388,19 @@ function renderDestinations() {
     image.src = 'https://images.unsplash.com/photo-' + trip.photo + '?auto=format&fit=crop&w=760&q=82';
     image.alt = '';
     image.loading = 'lazy';
+    const media = element('div',null,'card-media');
+    media.append(image,element('p',trip.mood,'card-mood'));
     const body = element('div',null,'card-body');
-    body.append(element('h3',trip.place + ', ' + trip.region),element('p',trip.desc),button('Explore packages','outline',() => {
-      (state.holidays ??= {}).to = trip.place;
-      selectService('holidays');
-      $('booking').scrollIntoView({block:'start'});
-      $('search').elements.namedItem('to').focus({preventScroll:true});
-    }));
-    card.append(image,body);
+    const actions = element('div',null,'card-actions');
+    actions.append(
+      button('Plan a trip','outline text-button',() => {
+        $('planner').scrollIntoView({block:'start'});
+        setPlannerPrompt('Plan a trip to ' + trip.place);
+      }),
+      button('Explore packages','outline',() => openBooking('holidays',trip.place))
+    );
+    body.append(element('h3',trip.place + ', ' + trip.region),element('p',trip.desc),actions);
+    card.append(media,body);
     $('destinations').append(card);
   }
 }

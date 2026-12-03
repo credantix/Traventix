@@ -1,9 +1,96 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Plan a trip with Traventix. Compare sample flights, stays, ground transport, visas and holiday packages."><title>Traventix — Travel with a plan</title><link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script></head>
-<body><header><div class="wrap bar"><a href="./" class="brand"><span class="mark">✦</span> traventix<span class="dot">.</span></a><nav aria-label="Main"><a href="#booking">Book travel</a><a href="#discover">Explore</a></nav><button class="outline" id="trips">My trips</button></div></header>
-<main><section class="wrap hero"><div class="intro"><p class="eyebrow"><span></span> THE TRIP STARTS HERE</p><h1>Where to<br><em>next?</em></h1><p class="lede">Find your flight, book a stay, or plan the whole holiday in one place.</p></div><figure><img src="https://images.unsplash.com/photo-1692085450034-3e7b05de83ed?auto=format&fit=crop&w=1400&q=85" alt="Turquoise Lake Braies surrounded by Dolomite peaks"><figcaption>◉ &nbsp; Lago di Braies, Italy</figcaption></figure></section>
-<section id="booking" class="wrap booking" aria-label="Travel search"><div class="tabs" id="services" aria-label="Booking services"></div><form id="search"><div id="options"></div><div class="fields" id="fields"></div><div class="actions"><span>Sample inventory · Prices in INR</span><button class="primary" id="searchButton">Search flights</button></div></form></section>
-<section id="results" class="wrap results" hidden aria-live="polite"></section>
-<section id="discover" class="wrap discover"><p class="eyebrow"><span></span> EXPLORE BY MOOD</p><h2>What are you in the mood for?</h2><div class="chips" id="moods" aria-label="Filter destinations"></div><div id="destinations" class="cards"></div></section></main>
-<footer><div class="wrap bar"><a href="./" class="brand"><span class="mark">✦</span> traventix<span class="dot">.</span></a><span>Booking prototype · Sample fares and itineraries</span></div></footer>
-<dialog id="dialog" aria-labelledby="dialogHeading"><form method="dialog"><button class="close" aria-label="Close">×</button></form><div id="dialogContent"></div></dialog></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Build a sample itinerary with the Traventix Trip Planner, then explore flights, stays and more.">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>Traventix – One Platform. Endless Journeys.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a href="./" class="brand" aria-label="Traventix home"><span class="brand-symbol" aria-hidden="true">✦</span>traventix<span class="dot">.</span></a>
+      <nav aria-label="Main">
+        <a href="#discover">Explore</a>
+        <a href="#booking">Book travel</a>
+        <a class="nav-planner" href="#planner"><span aria-hidden="true">✦</span> Trip Planner</a>
+      </nav>
+      <button class="outline trips-button" id="trips">My trips</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="wrap hero" id="planner" aria-labelledby="heroHeading">
+      <img class="hero-photo" src="https://images.unsplash.com/photo-1632851853275-7882469dfe99?auto=format&amp;fit=crop&amp;w=1750&amp;q=86" srcset="https://images.unsplash.com/photo-1632851853275-7882469dfe99?auto=format&amp;fit=crop&amp;w=760&amp;q=83 760w, https://images.unsplash.com/photo-1632851853275-7882469dfe99?auto=format&amp;fit=crop&amp;w=1280&amp;q=85 1280w, https://images.unsplash.com/photo-1632851853275-7882469dfe99?auto=format&amp;fit=crop&amp;w=1750&amp;q=86 1750w" sizes="(max-width: 640px) 100vw, (max-width: 1288px) 82vw, 1000px" alt="" fetchpriority="high">
+      <div class="hero-inner">
+        <p class="planner-badge"><span aria-hidden="true">✦</span> TRIP PLANNER</p>
+        <h1 id="heroHeading">The world.<br><span>Your way.</span></h1>
+        <p class="lede">Describe your ideal trip. Get a day-by-day plan, then explore flights, stays and more.</p>
+        <form id="plannerForm" class="planner-form">
+          <label class="sr-only" for="plannerPrompt">Describe your trip</label>
+          <span class="prompt-icon" aria-hidden="true">✧</span>
+          <input id="plannerPrompt" name="prompt" type="text" maxlength="400" autocomplete="off" placeholder="A trip to Dubai…" aria-describedby="plannerNote plannerError">
+          <button class="primary plan-button" type="submit">Plan my trip</button>
+        </form>
+        <div class="prompt-examples" aria-label="Example trip prompts">
+          <button type="button" data-prompt="Plan a 4-day family trip to Dubai under ₹80,000">Dubai family trip</button>
+          <button type="button" data-prompt="A 5-day beach getaway in Goa for 2">Goa beach break</button>
+          <button type="button" data-prompt="A long weekend in Jaipur">Jaipur weekend</button>
+        </div>
+        <p id="plannerNote" class="planner-note">Planning preview · Sample itineraries</p>
+        <p id="plannerError" class="planner-error" role="status" hidden></p>
+      </div>
+      <div class="photo-caption"><span aria-hidden="true">⌖</span> Positano, Italy</div>
+    </section>
+
+    <section id="planResults" class="wrap plan-results" aria-labelledby="planHeading" hidden></section>
+
+    <section id="booking" class="wrap book-section" aria-labelledby="bookingHeading">
+      <div class="section-top">
+        <h2 id="bookingHeading">Book your trip</h2>
+        <p>Sample inventory · Prices in INR</p>
+      </div>
+      <div class="booking">
+        <div class="tabs" id="services" role="group" aria-label="Booking services"></div>
+        <form id="search">
+          <div id="options"></div>
+          <div class="fields" id="fields"></div>
+          <div class="actions"><button class="primary" id="searchButton">Search flights</button></div>
+        </form>
+      </div>
+    </section>
+
+    <section id="results" class="wrap results" hidden aria-live="polite"></section>
+
+    <section id="discover" class="wrap discover" aria-labelledby="discoverHeading">
+      <div class="section-top">
+        <h2 id="discoverHeading">Find your next escape</h2>
+        <div class="chips" id="moods" role="group" aria-label="Filter destinations"></div>
+      </div>
+      <div id="destinations" class="cards"></div>
+    </section>
+  </main>
+
+  <footer><div class="wrap bar">
+    <a href="./" class="brand" aria-label="Traventix home"><span class="brand-symbol" aria-hidden="true">✦</span>traventix<span class="dot">.</span></a>
+    <span>One Platform. Endless Journeys.</span>
+  </div></footer>
+  <nav class="mobile-nav" aria-label="Mobile">
+    <a href="#discover"><span aria-hidden="true">⌖</span>Explore</a>
+    <a href="#booking"><span aria-hidden="true">⌕</span>Book</a>
+    <a href="#planner"><span aria-hidden="true">✦</span>Planner</a>
+    <button type="button" id="mobileTrips"><span aria-hidden="true">▤</span>My trips</button>
+  </nav>
+  <dialog id="dialog" aria-labelledby="dialogHeading">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <div id="dialogContent"></div>
+  </dialog>
+</body>
+</html>

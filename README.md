@@ -1,6 +1,6 @@
 # Traventix
 
-Traventix is a travel booking demo from Credantix Tech. Flight search runs through a versioned server API. Hotels, buses, cabs, visas and holidays have browser-local sample search flows. All prices and selections are illustrative.
+Traventix is a travel booking demo from Credantix Tech. Flight search runs through a versioned server API. Hotels, buses, cabs, visas and holidays have browser-local sample search flows. All prices and selections are illustrative. The Trip Planner turns a natural-language brief into an illustrative itinerary locally using destination templates and rules. It does not call a model or fetch live travel data.
 
 ## Run locally
 

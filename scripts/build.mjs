@@ -6,7 +6,8 @@ const files = {
   'style.css':'text/css; charset=utf-8',
   'app.mjs':'text/javascript; charset=utf-8',
   'services.mjs':'text/javascript; charset=utf-8',
-  'provider.mjs':'text/javascript; charset=utf-8'
+  'provider.mjs':'text/javascript; charset=utf-8',
+  'planner.mjs':'text/javascript; charset=utf-8'
 };
 const assets = {};
 for (const [name,type] of Object.entries(files)) {
