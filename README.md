@@ -6,7 +6,7 @@ A responsive travel booking prototype. From this directory run `node preview.mjs
 
 The homepage uses a warm off-white canvas, indigo controls, an ornamental top border and handwritten display typography. Its strongest interaction is a large sentence with editable trip inputs for origin, duration, party size, budget and preferences. Mood presets and geographic filters support browsing before visitors know a destination. The compact sticky summary keeps search context visible as visitors scroll through a photo-led card grid. INR estimates, per-person labels and colour-coded cost breakdowns make budget trade-offs visible. The inline controls are expressive, though the long sentence can make it harder to scan individual fields.
 
-Traventix adapts the warm background, editorial typography, mood filters, photography and INR pricing. Its warm ivory, deep indigo and muted amber palette pairs with handwritten Kalam headings and DM Sans interface text. The split hero and service-specific forms organise dates, locations and passenger counts.
+Traventix adapts the warm background, editorial typography, mood filters, photography and INR pricing. Its white and cool-gray surfaces with blue and orange text pairs with handwritten Kalam headings and DM Sans interface text. The split hero and service-specific forms organise dates, locations and passenger counts.
 
 ## Modules
 
