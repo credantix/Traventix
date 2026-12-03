@@ -11,6 +11,21 @@ let searchVersion = 0;
 let searchController;
 const tripKey = 'roamline.saved.v1';
 
+async function tripRequest(path = '', method = 'GET', data) {
+  const response = await fetch('/api/v1/trips' + path, {
+    method, credentials:'same-origin',
+    ...(data ? {headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)} : {})
+  });
+  if (response.status === 204) return null;
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) {
+    const error = new Error(payload?.error?.message ?? 'Saved flights are temporarily unavailable.');
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -126,8 +141,22 @@ function showOffer(offer, query, amountLabel) {
   const price = element('p',money.format(offer.amount) + ' ' + offer.unit + ' · Sample estimate');
   const status = element('p');
   status.setAttribute('role','status');
-  const save = button('Save sample trip','primary',() => {
+  const save = button('Save sample trip','primary',async () => {
+    save.disabled = true;
     try {
+      if (offer.quote) {
+        try {
+          await tripRequest('', 'POST', {quote:offer.quote});
+          status.textContent = 'Saved to your Traventix account.';
+          return;
+        } catch (error) {
+          if (error.status !== 401) {
+            status.textContent = error.message;
+            save.disabled = false;
+            return;
+          }
+        }
+      }
       const trips = readTrips();
       const id = JSON.stringify([offer.id,query]);
       if (!trips.some(trip => trip.id === id)) {
@@ -137,6 +166,7 @@ function showOffer(offer, query, amountLabel) {
       status.textContent = 'Saved to My trips on this device.';
       save.disabled = true;
     } catch {
+      save.disabled = false;
       status.textContent = 'Trip storage is unavailable on this device.';
     }
   });
@@ -168,11 +198,51 @@ function showOffer(offer, query, amountLabel) {
   showDialog(offer.title,detail,price,expiry,recheck,save,status);
 }
 
-$('trips').addEventListener('click',() => {
-  const trips = readTrips();
-  const list = element('ul');
-  for (const trip of trips) list.append(element('li',trip.title + ' · ' + trip.route + ' · ' + trip.start));
-  showDialog('My trips', trips.length ? list : element('p','Save a sample offer to see it here.'));
+$('trips').addEventListener('click',async () => {
+  const account = element('section');
+  account.setAttribute('aria-label','Account flights');
+  const status = element('p','Loading account flights…');
+  status.setAttribute('role','status');
+  const device = element('section');
+  device.setAttribute('aria-label','This device');
+  const deviceTrips = readTrips();
+  if (deviceTrips.length) {
+    const list = element('ul');
+    for (const trip of deviceTrips) list.append(element('li',trip.title + ' · ' + trip.route + ' · ' + trip.start));
+    device.append(element('h3','This device'),list);
+  }
+  showDialog('My trips',account,status,device);
+  try {
+    const {trips} = await tripRequest();
+    status.textContent = '';
+    if (!trips.length) {
+      status.textContent = 'No sample flights saved to your account yet.';
+      return;
+    }
+    const list = element('ul');
+    for (const trip of trips) {
+      const summary = trip.title + ' · ' + trip.origin + ' to ' + trip.destination + ' · ' + trip.start;
+      const row = element('li',summary + ' ');
+      const remove = button('Remove','outline',async () => {
+        remove.disabled = true;
+        try {
+          await tripRequest('/' + encodeURIComponent(trip.id),'DELETE');
+          row.remove();
+          status.textContent = list.childElementCount ? 'Sample flight removed.' : 'No sample flights saved to your account yet.';
+          (list.querySelector('button') ?? $('dialog').querySelector('.close')).focus();
+        } catch (error) {
+          remove.disabled = false;
+          status.textContent = error.message;
+        }
+      });
+      remove.setAttribute('aria-label','Remove ' + summary);
+      row.append(remove);
+      list.append(row);
+    }
+    account.append(element('h3','Saved sample flights'),list);
+  } catch (error) {
+    status.textContent = error.status === 401 ? 'Account saving requires sign-in. You can still save to this device.' : error.message;
+  }
 });
 
 $('search').addEventListener('submit',async event => {

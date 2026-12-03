@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const files = {
@@ -17,3 +17,4 @@ assets['/'] = assets['/index.html'];
 const source = await readFile(new URL('server/worker.mjs', root), 'utf8');
 await mkdir(new URL('dist/server/', root), {recursive:true});
 await writeFile(new URL('dist/server/index.js', root), source + '\nexport default createWorker(' + JSON.stringify(assets) + ');\n');
+await copyFile(new URL('server/trip-store.mjs',root),new URL('dist/server/trip-store.mjs',root));

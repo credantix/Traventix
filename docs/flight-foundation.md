@@ -2,7 +2,7 @@
 
 ## Scope and acceptance
 
-The initial traveller is an India-market customer comparing domestic or international travel options. This increment covers route, traveller and cabin entry, validation, sample results, quote expiry, and recheck. Arrival at a supported origin and country pair is not implied by the sample results. Flights use the same-origin server API. Hotels, buses, cabs, visa and holidays retain their existing labelled sample flows. Saved sample selections are browser-local and never become reservations.
+The initial traveller is an India-market customer comparing domestic or international travel options. This increment covers route, traveller and cabin entry, validation, sample results, quote expiry, and recheck. Arrival at a supported origin and country pair is not implied by the sample results. Flights use the same-origin server API. Hotels, buses, cabs, visa and holidays retain their existing labelled sample flows. Signed-in users can save sample flights to their account. Other sample selections remain browser-local. Saved selections are not reservations.
 
 | Story | Acceptance |
 | --- | --- |
@@ -16,7 +16,7 @@ The initial traveller is an India-market customer comparing domestic or internat
 
 Browser → same-origin Worker → validated flight search or revalidation → injected adapter → normalized offer with a signed quote.
 
-The current private Sites deployment protects the demo. The Worker is built from the same source that the local preview runs. It has no payment, account, document or booking routes. Signed sample quotes are stateless and last five minutes. Recheck refreshes them for up to thirty minutes after expiry. The quote carries the search inputs and a signature, so it contains no passenger, payment, or identity data. The signature is not encryption. Do not include secrets or passenger information in offer tokens.
+The current private Sites deployment protects the demo. The Worker is built from the same source that the local preview runs. It uses the host-provided user ID for saved flights. It has no payment, document or booking routes. Signed sample quotes are stateless and last five minutes. Recheck refreshes them for up to thirty minutes after expiry. The quote carries the search inputs and a signature, so it contains no passenger, payment, or identity data. The signature is not encryption. Do not include secrets or passenger information in offer tokens.
 
 The PostgreSQL migration is a proposed durable flight search and quote model for the transactional backend. It can be applied to a dedicated PostgreSQL environment, but the private demo intentionally uses stateless quotes. The initial data model separates demo, sandbox and live records and stores currency amounts in minor units. The current demo API prices use whole INR and do not write database records.
 
@@ -30,7 +30,7 @@ Both requests use POST and application/json. Responses use Cache-Control no-stor
 
 ## Next release gates
 
-1. Provision isolated development and staging environments and an approved database. Validate migrations and establish migrations, backup and rollback procedures. An account-backed trip store needs authenticated identity and ownership checks.
+1. Provision isolated development and staging environments and an approved database. Validate migrations and establish migrations, backup and rollback procedures. Account-owned demo flights now use D1 on the private deployment. A production store still needs a migration and access-control plan.
 2. Obtain Flyshop flight and hotel API docs, sandbox entitlements, revalidation and servicing rules. Validate normalized offer fields, timeouts, retry safety and unavailable or expired inventory.
 3. Choose a payment sandbox, decide authorization/capture and settlement, and reconcile payment and supplier state. Test duplicate requests, pending supplier outcomes, charge without booking, and refund handling before enabling live transactions.
 4. Add tax and legal review, operating support, and an approved hosting and release process. Stage competitor research and later modules behind verified data and operational dependencies.

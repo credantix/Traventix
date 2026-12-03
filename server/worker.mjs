@@ -1,3 +1,5 @@
+import { listSavedTrips, removeSavedTrip, saveTrip } from './trip-store.mjs';
+
 const quoteLifetime = 5 * 60 * 1000;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -137,7 +139,7 @@ async function searchAdapter(adapter, query, timeoutMs) {
     ]);
     if (!Array.isArray(offers) || offers.length > 50 || offers.some(offer =>
       !offer || !['id','title','summary','unit'].every(key => typeof offer[key] === 'string' && offer[key]) ||
-      !Number.isSafeInteger(offer.amount) || offer.amount < 0 || offer.currency !== 'INR'
+      !Number.isSafeInteger(offer.amount) || offer.amount < 0 || offer.amount > Math.floor(Number.MAX_SAFE_INTEGER / 100) || offer.currency !== 'INR'
     ) || new Set(offers.map(offer => offer.id)).size !== offers.length) {
       throw new ApiError(502, 'INVALID_PROVIDER_RESPONSE', 'The provider returned invalid results. Try again.');
     }
@@ -152,6 +154,15 @@ async function searchAdapter(adapter, query, timeoutMs) {
 
 const searchPaths = new Set(['/api/v1/flights/search', '/api/travel/search']);
 const revalidatePath = '/api/v1/flights/revalidate';
+const tripsPath = '/api/v1/trips';
+const tripItem = /^\/api\/v1\/trips\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+
+function tripOwner(request, env) {
+  const owner = request.headers.get('oai-authenticated-user-id');
+  if (!owner) throw new ApiError(401, 'SIGN_IN_REQUIRED', 'Sign in to save flights to your account.');
+  if (!env.DB) throw new ApiError(503, 'TRIP_STORE_UNAVAILABLE', 'Saved flights are temporarily unavailable.');
+  return owner;
+}
 
 export function createWorker(assets = {}, {adapter = demoFlightAdapter, clock = Date.now, timeoutMs = 3000} = {}) {
   return {
@@ -165,11 +176,42 @@ export function createWorker(assets = {}, {adapter = demoFlightAdapter, clock = 
         });
       }
       const requestId = crypto.randomUUID();
+      let allow = 'POST';
       try {
-        if (!searchPaths.has(pathname) && pathname !== revalidatePath) throw new ApiError(404, 'NOT_FOUND', 'API route not found.');
-        if (request.method !== 'POST') throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Use POST for this route.');
+        const item = tripItem.exec(pathname);
+        const collection = pathname === tripsPath;
+        if (!collection && !item && !searchPaths.has(pathname) && pathname !== revalidatePath) {
+          throw new ApiError(404, 'NOT_FOUND', 'API route not found.');
+        }
         const requestOrigin = request.headers.get('origin');
-        if (requestOrigin && requestOrigin !== origin) throw new ApiError(403, 'ORIGIN_NOT_ALLOWED', 'Use the Traventix site to search.');
+        if (requestOrigin && requestOrigin !== origin) throw new ApiError(403, 'ORIGIN_NOT_ALLOWED', 'Use the Traventix site.');
+        if (collection || item) {
+          allow = collection ? 'GET, POST' : 'DELETE';
+          if (!allow.split(', ').includes(request.method)) {
+            throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'This method is not supported for saved trips.');
+          }
+          const owner = tripOwner(request, env);
+          if (request.method === 'GET') return json({trips:await listSavedTrips(env.DB, owner)});
+          if (item) {
+            await removeSavedTrip(env.DB, owner, item[1]);
+            return new Response(null, {status:204, headers:{'Cache-Control':'no-store'}});
+          }
+          const {quote} = await readJson(request);
+          const key = await signingKey(env.TRAVENTIX_QUOTE_SECRET);
+          const current = await readQuote(key,quote);
+          if (clock() >= current.expiresAt) throw new ApiError(409, 'QUOTE_EXPIRED', 'Recheck the sample quote before saving.');
+          const query = normaliseQuery(current.query,clock());
+          const offers = await searchAdapter(adapter,query,timeoutMs);
+          const offer = offers.find(match => match.id === current.id);
+          if (!offer || offer.amount !== current.amount || clock() >= current.expiresAt) {
+            throw new ApiError(409, 'QUOTE_CHANGED', 'Recheck the sample quote before saving.');
+          }
+          const trip = await saveTrip(env.DB, owner, {query,offer,now:clock()});
+          if (!trip) throw new ApiError(409, 'TRIP_LIMIT', 'Remove a saved flight before adding another.');
+          return json({trip});
+        }
+        if (request.method !== 'POST') throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Use POST for this route.');
+
         const body = await readJson(request);
         const now = clock();
         if (pathname === revalidatePath) {
@@ -192,7 +234,7 @@ export function createWorker(assets = {}, {adapter = demoFlightAdapter, clock = 
       } catch (error) {
         if (error instanceof ApiError) {
           const response = json({error:{code:error.code, message:error.message}, requestId}, error.status);
-          if (error.status === 405) response.headers.set('Allow','POST');
+          if (error.status === 405) response.headers.set('Allow',allow);
           return response;
         }
         console.error('Unexpected travel API failure', requestId);

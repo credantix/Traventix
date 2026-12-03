@@ -4,7 +4,7 @@ Traventix is a travel booking demo from Credantix Tech. Flight search runs throu
 
 ## Run locally
 
-Use Node.js 22 or newer. There are no runtime package dependencies.
+Use Node.js 24 or newer. There are no runtime package dependencies.
 
 ```sh
 npm test
@@ -29,3 +29,9 @@ The active adapter returns sample inventory. A live adapter requires official Fl
 - [Flyshop partner portal](https://mypartner.flyshop.in/)
 
 On the private Sites deployment, set `TRAVENTIX_QUOTE_SECRET` to a strong random signing key through the hosting secret manager. The local preview generates a temporary key by default. The current demo does not collect passenger documents or create bookings, payments, refunds, tickets or financial records.
+
+## Saved sample flights
+
+On the private site, My trips uses the Sites account identity to list, save and remove sample flights across sessions. The API uses the signed flight quote to derive the record and checks price and availability again before saving. Duplicate saves resolve to one record. Existing device-only selections remain in the This device section.
+
+To try account saving locally, set the optional environment variable `TRAVENTIX_PREVIEW_ACCOUNT=1` before launching the loopback preview. The preview uses a fixed local test identity and an ignored SQLite file. The hosted implementation uses D1 and the migration under `drizzle/`.
